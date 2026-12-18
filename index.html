@@ -558,16 +558,23 @@ async putLobby(l){await this.F.setDoc(this.F.doc(this.db,'lobbies',l.code),{j:JS
 async delLobby(c){await this.F.deleteDoc(this.F.doc(this.db,'lobbies',c))},
 peers(code,id,cb){const F=this.F,col=F.collection(this.db,'lobbies',code,'peers');const un=F.onSnapshot(col,snap=>snap.docChanges().forEach(c=>{if(c.doc.id===id)return;if(c.type==='removed')cb(c.doc.id,null);else cb(c.doc.id,JSON.parse(c.doc.data().j))}));
 return{publish(d){F.setDoc(F.doc(col,id),{j:JSON.stringify(d)}).catch(()=>{})},leave(){un();F.deleteDoc(F.doc(col,id)).catch(()=>{})}}}};
-const MQ_P='zs3d/v1/',MQ_LOB=MQ_P+'lob/',MQ_ROOM=MQ_P+'room/',MQ_URL='wss://broker.emqx.io:8084/mqtt';
-const MqttBE={...LocalBE,rate:8,net:true,ready:false,failed:false,cli:null,lobbies:{},room:null,
-async init(){const mod=await import('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.esm.js'),mqtt=mod.default||mod;
- return await new Promise((res,rej)=>{let settled=false;const cli=mqtt.connect(MQ_URL,{clientId:'zs3d_'+Math.random().toString(36).slice(2,12),clean:true,connectTimeout:5000,reconnectPeriod:2500,keepalive:30});this.cli=cli;
-  const tm=setTimeout(()=>{if(settled)return;settled=true;this.failed=true;try{cli.end(true)}catch{};rej(new Error('Broker non raggiungibile'))},6500);
-  cli.on('connect',()=>{this.ready=true;cli.subscribe(MQ_LOB+'#',{qos:0});if(this.room)cli.subscribe(MQ_ROOM+this.room.code,{qos:0});if(!settled){settled=true;clearTimeout(tm);res()}});
-  cli.on('message',(t,p)=>this.onMsg(t,p));
-  cli.on('close',()=>{this.ready=false});cli.on('offline',()=>{this.ready=false});
-  cli.on('error',e=>{if(!settled){settled=true;clearTimeout(tm);this.failed=true;try{cli.end(true)}catch{};rej(e)}})})},
-async ensure(){if(this.ready)return true;if(this.failed)return false;if(this.readyP)try{await Promise.race([this.readyP,new Promise((_,rej)=>setTimeout(()=>rej(0),5000))])}catch{}if(this.ready)return true;if(this.failed||!this.cli)return false;
+const MQ_P='zs3d/v1/',MQ_LOB=MQ_P+'lob/',MQ_ROOM=MQ_P+'room/',MQ_URL='wss://broker.hivemq.com:8884/mqtt';
+const MqttBE={...LocalBE,rate:8,net:true,ready:false,failed:false,cli:null,lobbies:{},room:null,connecting:null,lastTry:0,
+async init(){if(this.ready&&this.cli)return;if(this.connecting)return this.connecting;this.lastTry=Date.now();
+ this.connecting=(async()=>{const mod=await import('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.esm.js'),mqtt=mod.default||mod;
+  if(this.cli){try{this.cli.end(true)}catch{};this.cli=null}
+  await new Promise((res,rej)=>{let settled=false;const cli=mqtt.connect(MQ_URL,{clientId:'zs3d_'+Math.random().toString(36).slice(2,12),clean:true,connectTimeout:8000,reconnectPeriod:2000,keepalive:30});this.cli=cli;
+   const tm=setTimeout(()=>{if(settled)return;settled=true;this.failed=true;if(this.cli===cli)this.cli=null;try{cli.end(true)}catch{};rej(new Error('Broker non raggiungibile'))},9500);
+   cli.on('connect',()=>{this.ready=true;this.failed=false;cli.subscribe(MQ_LOB+'#',{qos:0});if(this.room)cli.subscribe(MQ_ROOM+this.room.code,{qos:0});if(!settled){settled=true;clearTimeout(tm);res()}});
+   cli.on('message',(t,p)=>this.onMsg(t,p));
+   cli.on('close',()=>{this.ready=false});cli.on('offline',()=>{this.ready=false});
+   cli.on('error',e=>{if(!settled){settled=true;clearTimeout(tm);this.failed=true;if(this.cli===cli)this.cli=null;try{cli.end(true)}catch{};rej(e)}})});
+ })().catch(e=>{this.failed=true;throw e}).finally(()=>{this.connecting=null});
+ return this.connecting},
+async ensure(){if(this.ready)return true;
+ if(this.connecting)try{await this.connecting}catch{};
+ if(this.ready)return true;
+ if(this.failed||!this.cli){const now=Date.now();if(now-(this.lastTry||0)<2500)return false;try{await this.init()}catch{return false};return this.ready}
  await new Promise(r=>{let d=false;const t=setTimeout(()=>{if(!d){d=true;r()}},2500);this.cli.once('connect',()=>{if(!d){d=true;clearTimeout(t);r()}})});return this.ready},
 onMsg(topic,payload){const s=payload?payload.toString():'';if(!s&&topic.startsWith(MQ_LOB)){delete this.lobbies[topic.slice(MQ_LOB.length)];return}
  if(topic.startsWith(MQ_LOB)){try{const l=JSON.parse(s);if(l&&l.code)this.lobbies[l.code]=l}catch{}return}
@@ -1815,14 +1822,14 @@ const genCode=()=>Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[M
 async function openOnline(){initAudio();openModal('🌐 Online','<p>Caricamento lobby...</p>');let ls=[];try{ls=await BE.listLobbies()}catch(e){}ls=ls.filter(l=>!l.priv);
 let h=`<div class="row"><button class="btn" data-a="quick">⚡ Partita rapida</button><button class="btn alt" data-a="create">➕ Crea lobby</button></div><div class="row" style="margin:8px 0"><input id="jc" placeholder="Codice lobby" maxlength="5" style="text-transform:uppercase"><button class="btn sm" data-a="joinc">Entra</button></div><h3>Lobby pubbliche <button class="btn sm ghost" data-a="refresh">↻</button></h3>`;
 h+=ls.length?ls.map(l=>`<div class="lob"><div><b>${l.name}</b><br><span class="small">${gmName(l.gm)} · ${mName(l.map)} · ${DIFFS[l.diff].n} · 👥 ${l.players||1}/4${l.run?' · in corso':''}</span></div><button class="btn sm" data-a="joinl" data-id="${l.code}">Entra</button></div>`).join(''):'<p class="small">Nessuna lobby pubblica trovata. Creane una!</p>';
-if(!USE_FB)h+=BE.net&&!MqttBE.failed?'<p class="small">Online tra dispositivi attivo: crea una lobby o entra con codice/link. Le stanze passano da un broker pubblico: non condividere dati personali.</p>':'<p class="small">Online locale: le lobby sono visibili tra schede/finestre dello stesso browser. Il broker online non è raggiungibile.</p>';
+if(!USE_FB)h+=BE.net&&!MqttBE.failed?'<p class="small">Online tra dispositivi attivo: crea una lobby o entra con codice/link. Le stanze passano da un broker pubblico: non condividere dati personali.</p>':'<p class="small">Il servizio online non è raggiungibile in questo momento. Controlla la connessione e premi ↻ per riprovare.</p>';
 $('#mbody').innerHTML=h;
 acts.refresh=openOnline;acts.create=openCreate;acts.joinc=()=>joinLobby($('#jc').value);acts.joinl=id=>joinLobby(id);
 acts.quick=async()=>{const t=(await BE.listLobbies()).filter(l=>!l.priv&&!l.run&&(l.players||1)<4);if(t.length)joinLobby(t[0].code);else createLobby({name:U.name+' (rapida)',map:'random',diff:1,priv:false})}}
 $('#monline').onclick=()=>{initAudio();if(LOBBY){openRoom();toast('🧟 Lobby riaperta')}else openOnline()};
 function openCreate(){openModal('➕ Crea lobby',`<div class="card" style="width:auto"><label>Nome</label><input id="cn" value="Lobby di ${U.name}" maxlength="24"><label>Modalità</label><select id="cg">${GMODES.map(g=>`<option value="${g.id}">${g.n} — ${g.d}</option>`).join('')}</select><label>Mappa</label><select id="cm">${MAPS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('')}</select><label>Difficoltà</label><select id="cd">${DIFFS.map((d,i)=>`<option value="${i}" ${i===1?'selected':''}>${d.n}</option>`).join('')}</select><label>Visuale PvP</label><select id="cv"><option value="0">3D</option><option value="1">2D laterale</option></select><label>Strutture / oggetti</label><select id="cds"><option value="1" selected>Distruttibili (3D e 2D)</option><option value="0">Solidi</option></select><label>Pavimento (2D)</label><select id="cdf"><option value="1" selected>Distruttibile</option><option value="0">Solido</option></select><label>Privacy</label><select id="cp"><option value="0">Pubblica</option><option value="1">Solo con codice</option></select><button class="btn red" id="cgo">Crea</button></div>`);
 $('#cgo').onclick=()=>createLobby({name:$('#cn').value||'Lobby',map:$('#cm').value,diff:+$('#cd').value,gm:$('#cg').value,priv:$('#cp').value==='1',mode2d:$('#cv').value==='1',destructStruct:$('#cds').value==='1',destructFloor:$('#cdf').value==='1'})}
-async function createLobby(c){const code=genCode();LOBBY={code,name:c.name,map:c.map,diff:c.diff,gm:c.gm||'survive',priv:c.priv,mode2d:!!c.mode2d,arena:'',arenaPreset:'open',destructStruct:c.destructStruct!==false,destructFloor:c.destructFloor!==false,hostId:Net.id,hostName:U.name,players:1,run:false};await BE.putLobby(LOBBY);Net.join(code,true);setupLobbyHB();openRoom()}
+async function createLobby(c){if(BE!==LocalBE&&BE!==FireBE){toast('Connessione al servizio online...');try{await MqttBE.ensure()}catch{}if(!MqttBE.ready){toast('🔴 Online non disponibile: controlla la connessione e riprova');openOnline();return}}const code=genCode();LOBBY={code,name:c.name,map:c.map,diff:c.diff,gm:c.gm||'survive',priv:c.priv,mode2d:!!c.mode2d,arena:'',arenaPreset:'open',destructStruct:c.destructStruct!==false,destructFloor:c.destructFloor!==false,hostId:Net.id,hostName:U.name,players:1,run:false};await BE.putLobby(LOBBY);Net.join(code,true);setupLobbyHB();openRoom()}
 function setupLobbyHB(){clearInterval(lobbyHB);lobbyHB=setInterval(()=>{if(!LOBBY||!Net.host)return;LOBBY.players=Net.count();LOBBY.run=G.mode==='play';BE.putLobby(LOBBY)},3000)}
 async function joinLobby(code){code=(code||'').toUpperCase().trim();if(!code)return;const l=await BE.getLobby(code);if(!l){toast('Lobby non trovata');return}LOBBY=l;Net.join(code,false);openRoom()}
 function leaveLobby(){clearInterval(lobbyHB);if(LOBBY&&Net.host)BE.delLobby(LOBBY.code);Net.leave();LOBBY=null;NETC.status='offline';NETC.deadline=0;NETC.busy=false;NETC.weak=false;updNetUI();syncLobbyBtn()}
