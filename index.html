@@ -1036,7 +1036,7 @@ const NETC={status:'offline',lastHost:0,retryAt:0,deadline:0,busy:false,nulls:0,
 const Net={on:false,code:null,id:'p'+Math.random().toString(36).slice(2,9),sid:'',host:false,peers:{},evn:0,evq:[],lastN:{},lastSid:{},rtt:{},pingT:0,joinedAt:0,state:{},h:null,force:false,hook:null,leftHook:null,tm:null,
 join(code,host){this.leave();this.code=code;this.host=host;this.on=true;this.sid=Math.random().toString(36).slice(2,10);this.peers={};this.evq=[];this.lastN={};this.lastSid={};this.rtt={};this.pingT=0;this.joinedAt=Date.now();this.state={host,n:U.name,hero:S.hero,eh:S.eq.h,ea:S.eq.a,et:S.eq.t,sk:curSkin().id,hp:Math.round(P.hp),out:0,ing:false};if(host){NETC.status='online';NETC.weak=false}else if(NETC.status!=='reconnecting'){NETC.status='connecting';NETC.lastHost=Date.now()};this.h=BE.peers(code,this.id,(id,doc)=>this.recv(id,doc));this.tm=setInterval(()=>this.tick(),1000/BE.rate)},
 leave(){if(this.h){try{this.h.leave()}catch{}}clearInterval(this.tm);this.h=null;this.on=false;this.sid='';this.peers={};this.lastSid={};this.rtt={};this.code=null},
-recv(id,doc){if(id===this.id)return;if(!doc){delete this.peers[id];delete this.lastN[id];delete this.lastSid[id];delete this.rtt[id];this.leftHook&&this.leftHook(id);return}if(doc.sid&&doc.sid!==this.lastSid[id]){this.lastSid[id]=doc.sid;this.lastN[id]=0}this.peers[id]={doc,seen:Date.now()};for(const e of doc.ev||[]){if(e.ts<this.joinedAt-1500)continue;if(e.n>(this.lastN[id]||0)){this.lastN[id]=e.n;handleEvent(id,e.t,e.d)}}if(doc.s&&doc.s.host)netHostSeen(id);this.hook&&this.hook(id,doc)},
+recv(id,doc){if(id===this.id)return;if(!doc){delete this.peers[id];delete this.lastN[id];delete this.lastSid[id];delete this.rtt[id];this.leftHook&&this.leftHook(id);return}if(doc.sid&&doc.sid!==this.lastSid[id]){this.lastSid[id]=doc.sid;this.lastN[id]=0}this.peers[id]={doc,seen:Date.now()};for(const e of doc.ev||[]){if(e.ts<this.joinedAt-1500)continue;if(e.n>(this.lastN[id]||0)){this.lastN[id]=e.n;handleEvent(id,e.t,e.d)}}if(doc.s&&doc.s.host)netHostSeen(id);this.hook&&this.hook(id,doc);if(this.host)hostFallbackTick()},
 event(t,d){if(!this.on)return;this.evq.push({n:++this.evn,t,d,ts:Date.now()});if(this.evq.length>30)this.evq.shift();this.force=true},
 flush(){if(this.h&&this.on)this.h.publish({sid:this.sid,s:this.state,ev:this.evq,ts:Date.now()})},
 tick(){if(!this.h)return;const n=Date.now();for(const id in this.peers)if(n-this.peers[id].seen>7000){delete this.peers[id];delete this.lastN[id];delete this.lastSid[id];delete this.rtt[id];this.leftHook&&this.leftHook(id)}
@@ -1209,6 +1209,14 @@ else if(t==='pi'){if(d&&d.to===Net.id){Net.event('po',{to:from,t:d.t});Net.flush
 else if(t==='po'){if(d&&d.to===Net.id){const v=Math.min(3000,Math.max(1,Math.round(performance.now()-d.t)));Net.rtt[from]=v}}}
 Net.leftHook=id=>{if(G.remote[id]){scene.remove(G.remote[id].m.g);delete G.remote[id]}if(LOBBY&&id===LOBBY.hostId&&!Net.host)startNetReconnect()};
 Net.hook=(id,doc)=>{if(G.mode!=='play'||G.host||!LOBBY||id!==LOBBY.hostId||!doc.s)return;if(doc.s.zh)applySnap(doc.s);if(doc.s.ing===false&&Date.now()-NETC.recoveredAt<5000){stopGame();openRoom();toast('L\'host è tornato alla lobby')}};
+/* Se l'host è in una scheda in secondo piano il browser ferma il suo loop: la simulazione avanza a ogni messaggio dei compagni. */
+function hostFallbackTick(){
+ if(!G.host||G.mode!=='play'||G.over||G.tut)return;
+ const now=performance.now();if(now-last<250)return;
+ if(now-(hostFallbackTick.t||0)<70)return;
+ const dt=Math.min(.25,(now-(hostFallbackTick.t||now-125))/1000);
+ hostFallbackTick.t=now;G.t+=dt;hostSim(dt);syncState();Net.tick()
+}
 
 /* ================= GIOCATORE ================= */
 function hurtMe(a,fx){if(P.hp<=0||P.shieldT>0||P.inv>0||G.mode!=='play')return;P.hp-=a;if(hapticFn)hapticFn('hurt');sfx('hurt');$('#dmgfx').style.opacity=.8;setTimeout(()=>$('#dmgfx').style.opacity=0,200);G.shake=Math.max(G.shake,.25);
@@ -1402,11 +1410,11 @@ if(o.hp<=0){o.hp=0;o.dead=true;o.dt=0;
  if(o.dummy){if(by===Net.id){TUT.kills++;if(hapticFn)hapticFn('kill')}burst(o.x,1.2,o.z,0x4a7a2a,10,5,4)}
  else{if(by===Net.id){reward(o.type,o.x,o.z);if(hapticFn)hapticFn('kill')}else Net.event('kill',{to:by,t:o.type,x:+o.x.toFixed(2),z:+o.z.toFixed(2)});
   if(T.boss){banner('👑 RE ZOMBIE SCONFITTO!');sfx('boom');burst(o.x,3,o.z,0xffd24a,60,14,10,1.6);for(const h of G.hazards)if(h.src===o.id)h.dead=true}}}}
-function spawnZ(type,x,z){const T=ZT[type],D=DIFFS[G.diff],w=G.wave,lv=G.plvl||1,lf=1+Math.min(1.2,.045*(lv-1)),lfd=1+Math.min(.6,.025*(lv-1)),lfs=1+Math.min(.18,.008*(lv-1)),bm=T.boss?1+(Math.floor(w/5)-1)*.5:1,wf=1+(w-1)*.11,wfd=(1+(w-1)*.05)*lfd,wfs=(1+(w-1)*.02)*lfs,hp=T.hp*D.hp*wf*bm*lf;const o={id:G.nid++,type,x,z,ry:0,y:G.mode2d?SIDE_FLOOR_Y:0,vy:0,boost:0,grounded:true,jumpCd:0,hp,maxhp:hp,tx:x,tz:z,tr:0,dead:false,dt:0,cd:1,wind:0,ph:Math.random()*6,kx:0,kz:0,flash:0,slow:0,stun:0,at:3,st:'walk',stT:0,wfD:wfd,spdF:wfs,rise:G.mode2d?.7:0};G.zombies.push(o);G.zById[o.id]=o;if(G.mode2d)burst(x,SIDE_FLOOR_Y-.05,z,0x8a6a4a,8,3,4);if(T.boss){sfx('boss');banner('👑 RE ZOMBIE!');}return o}
+function spawnZ(type,x,z){if(!Number.isFinite(x))x=0;if(!Number.isFinite(z))z=0;const T=ZT[type],D=DIFFS[G.diff],w=G.wave,lv=G.plvl||1,lf=1+Math.min(1.2,.045*(lv-1)),lfd=1+Math.min(.6,.025*(lv-1)),lfs=1+Math.min(.18,.008*(lv-1)),bm=T.boss?1+(Math.floor(w/5)-1)*.5:1,wf=1+(w-1)*.11,wfd=(1+(w-1)*.05)*lfd,wfs=(1+(w-1)*.02)*lfs,hp=T.hp*D.hp*wf*bm*lf;const o={id:G.nid++,type,x,z,ry:0,y:G.mode2d?SIDE_FLOOR_Y:0,vy:0,boost:0,grounded:true,jumpCd:0,hp,maxhp:hp,tx:x,tz:z,tr:0,dead:false,dt:0,cd:1,wind:0,ph:Math.random()*6,kx:0,kz:0,flash:0,slow:0,stun:0,at:3,st:'walk',stT:0,wfD:wfd,spdF:wfs,rise:G.mode2d?.7:0};G.zombies.push(o);G.zById[o.id]=o;if(G.mode2d)burst(x,SIDE_FLOOR_Y-.05,z,0x8a6a4a,8,3,4);if(T.boss){sfx('boss');banner('👑 RE ZOMBIE!');}return o}
 function sideSpawnX(){const gs=(G.structs||[]).filter(s=>s.ground&&!s.dead&&Math.abs(s.x-P.x)>7);if(gs.length)return gs[Math.floor(Math.random()*gs.length)].x;return clamp(P.x+(Math.random()<.5?-1:1)*(14+Math.random()*10),-(G.bound||28)+3,(G.bound||28)-3)}
 function sideFloorAt(x){return (G.plats||[]).some(pl=>pl.ground&&Math.abs(x-pl.x)<=pl.w/2+.05)}
 function nearestGroundX(x){let best=null,bd=1e9;for(const pl of G.plats||[])if(pl.ground&&Math.abs(pl.x-x)<bd){bd=Math.abs(pl.x-x);best=pl.x}return best}
-function targets(){const t=[];if(P.hp>0)t.push({id:Net.id,me:true,x:P.x,z:P.z,y:P.y});for(const id in Net.peers){const s=Net.peers[id].doc.s;if(s&&s.ing&&s.hp>0)t.push({id,x:s.x,z:s.z,y:s.y||0})}
+function targets(){const t=[];if(P.hp>0)t.push({id:Net.id,me:true,x:P.x,z:P.z,y:P.y});for(const id in Net.peers){const s=Net.peers[id].doc.s;if(s&&s.ing&&s.hp>0&&Number.isFinite(s.x)&&Number.isFinite(s.z))t.push({id,x:s.x,z:s.z,y:s.y||0})}
  if(G.garden&&G.garden.hp>0&&!G.final)t.push({garden:true,id:'garden',x:G.garden.x,z:G.garden.z,y:0});return t}
 const pvpMode=id=>id==='pvp1'||id==='pvp2';
 function pvpTeams(){
@@ -1456,7 +1464,7 @@ if(G.final){
  if(f.spT<=0){f.spT=7;const nn=2;if(G.zombies.filter(z=>!z.dead).length<32)for(let i=0;i<nn;i++){const a=Math.random()*6.283,dd=24+Math.random()*14,tt=Math.random()<.3?'runner':'normal',zx=P.x+Math.cos(a)*dd,zz=P.z+Math.sin(a)*dd,lim=(G.bound||44)*.95,mm=Math.hypot(zx,zz);spawnZ(tt,mm>lim?zx*lim/mm:zx,mm>lim?zz*lim/mm:zz)}}
 }
 if(G.state==='inter'){G.inter-=dt;if(G.inter<=0)nextWave()}
-else{G.spT-=dt;if(G.spawnQ.length&&G.spT<=0&&alive<cap){G.spT=.6;const t=G.spawnQ.shift(),c=tg[Math.floor(Math.random()*tg.length)]||{x:0,z:0},a=Math.random()*6.283,d=t==='boss'?30:28+Math.random()*8;let x=c.x+Math.cos(a)*d,z=c.z+Math.sin(a)*d;if(G.mode2d){x=sideSpawnX();z=0}const lim=(G.bound||44)*.97,m=Math.hypot(x,z);if(m>lim){x*=lim/m;z*=lim/m}spawnZ(t,x,z)}
+else{G.spT-=dt;if(G.spawnQ.length&&G.spT<=0&&alive<cap){G.spT=.6;const t=G.spawnQ.shift(),tf=tg.filter(c=>Number.isFinite(c.x)&&Number.isFinite(c.z)),c=tf[Math.floor(Math.random()*tf.length)]||{x:0,z:0},a=Math.random()*6.283,d=t==='boss'?30:28+Math.random()*8;let x=c.x+Math.cos(a)*d,z=c.z+Math.sin(a)*d;if(G.mode2d){x=sideSpawnX();z=0}const lim=(G.bound||44)*.97,m=Math.hypot(x,z);if(m>lim){x*=lim/m;z*=lim/m}spawnZ(t,x,z)}
 else if(!G.spawnQ.length&&alive===0&&!G.final){
   if(G.gm==='ops'&&G.wave>=G.maxW){const d={win:1};Net.event('over',d);gameOver(d);return}
   G.state='inter';G.inter=5;banner(G.gm==='ops'?'Ondata '+G.wave+' superata!':'Ondata superata!');toast('+ bonus ondata');gainCoins(10*G.wave);G.coinsEarned+=10*G.wave;persist()}}
@@ -1558,7 +1566,7 @@ if(G.gm==='royale'){const r0=Math.min(40,(G.bound||44)*.9);G.storm={t:0,need:180
 const H=heroStat(),sp=spawnPoint();Object.assign(P,{x:sp.x,y:sp.y||0,z:sp.z,vy:0,face:G.mode2d?Math.PI/2:0,hp:H.hp,mhp:H.hp,burn:0,poison:0,shieldT:0,cd:{},fireT:0,fireCol:fxCol(),hatOut:false,swingT:9,atk:0,kx:0,kz:0,down:0,out:false,inv:isPvp?1.5:0,regen:0,fury:0,rapid:0,candyStr:0,candySpd:0,candyHp:0,candyPoison:0,candyStorm:0,candyPT:0,cast:null});
 rev.p=0;rev.tgt=null;rev.cool=0;barItems=abilityBar();
 P.model=mkPlayer(S.hero,S.eq,curSkin().id);scene.add(P.model.g);cam.yaw=G.mode2d?Math.PI:0;cam.pitch=.35;cam.dist=isTouch?6:5;
-if(Net.on){Object.assign(Net.state,{ing:true,run:true,map:G.map,diff:G.diff,seed:G.seed,gm:G.gm,pvp:G.pvp,mode2d:G.mode2d,arena:G.arena,arenaPreset:G.arenaPreset,destructStruct:G.destructStruct,destructFloor:G.destructFloor,hp:Math.round(P.hp),out:0,tm:G.pvp?pvpMyTeam():0});if(G.pvp&&G.host)Net.state.tms=G.teams;else delete Net.state.tms;if(c.online)qAdd('online',1)}
+if(Net.on){Object.assign(Net.state,{ing:true,run:true,map:G.map,diff:G.diff,seed:G.seed,gm:G.gm,pvp:G.pvp,mode2d:G.mode2d,arena:G.arena,arenaPreset:G.arenaPreset,destructStruct:G.destructStruct,destructFloor:G.destructFloor,hp:Math.round(P.hp),out:0,tm:G.pvp?pvpMyTeam():0,x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),r:+P.face.toFixed(2),sw:P.sw,dn:0});if(G.pvp&&G.host)Net.state.tms=G.teams;else delete Net.state.tms;if(c.online)qAdd('online',1)}
 buildPowerBar();showScr('hud');closeModal();$('#pause').classList.add('hidden');$('#over').classList.add('hidden');$('#boss').classList.add('hidden');$('#down').classList.remove('on');$('#revhint').classList.remove('on');$('#tutbox').classList.add('hidden');
 banner(G.tut?'Tutorial':G.gm==='ops'?'Garden Ops':G.gm==='royale'?'🌪 Royale':G.gm==='pvp2'?'⚔ 2v2':G.gm==='pvp1'?'⚔ 1v1':'Preparati...');updateLockHint();
 setTimeout(()=>{if(G.mode==='play')toast(isTouch?'🕹 Joystick a sinistra · trascina a destra per la visuale · 🤝 rianima':'🖱️ Tasto destro: visuale · Sinistro: attacco · E: rianima · Shift: blocco mouse')},900)}
