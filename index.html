@@ -1036,7 +1036,7 @@ const NETC={status:'offline',lastHost:0,retryAt:0,deadline:0,busy:false,nulls:0,
 const Net={on:false,code:null,id:'p'+Math.random().toString(36).slice(2,9),sid:'',host:false,peers:{},evn:0,evq:[],lastN:{},lastSid:{},rtt:{},pingT:0,joinedAt:0,state:{},h:null,force:false,hook:null,leftHook:null,tm:null,
 join(code,host){this.leave();this.code=code;this.host=host;this.on=true;this.sid=Math.random().toString(36).slice(2,10);this.peers={};this.evq=[];this.lastN={};this.lastSid={};this.rtt={};this.pingT=0;this.joinedAt=Date.now();this.state={host,n:U.name,hero:S.hero,eh:S.eq.h,ea:S.eq.a,et:S.eq.t,sk:curSkin().id,hp:Math.round(P.hp),out:0,ing:false};if(host){NETC.status='online';NETC.weak=false}else if(NETC.status!=='reconnecting'){NETC.status='connecting';NETC.lastHost=Date.now()};this.h=BE.peers(code,this.id,(id,doc)=>this.recv(id,doc));this.tm=setInterval(()=>this.tick(),1000/BE.rate)},
 leave(){if(this.h){try{this.h.leave()}catch{}}clearInterval(this.tm);this.h=null;this.on=false;this.sid='';this.peers={};this.lastSid={};this.rtt={};this.code=null},
-recv(id,doc){if(id===this.id)return;if(!doc){delete this.peers[id];delete this.lastN[id];delete this.lastSid[id];delete this.rtt[id];this.leftHook&&this.leftHook(id);return}if(doc.sid&&doc.sid!==this.lastSid[id]){this.lastSid[id]=doc.sid;this.lastN[id]=0}this.peers[id]={doc,seen:Date.now()};for(const e of doc.ev||[]){if(e.ts<this.joinedAt-1500)continue;if(e.n>(this.lastN[id]||0)){this.lastN[id]=e.n;handleEvent(id,e.t,e.d)}}if(doc.s&&doc.s.host)netHostSeen(id);this.hook&&this.hook(id,doc);if(this.host)hostFallbackTick()},
+recv(id,doc){if(id===this.id)return;if(!doc){delete this.peers[id];delete this.lastN[id];delete this.lastSid[id];delete this.rtt[id];this.leftHook&&this.leftHook(id);return}if(doc.sid&&doc.sid!==this.lastSid[id]){this.lastSid[id]=doc.sid;this.lastN[id]=0}this.peers[id]={doc,seen:Date.now()};for(const e of doc.ev||[]){if(e.ts<this.joinedAt-1500)continue;if(e.n>(this.lastN[id]||0)){this.lastN[id]=e.n;handleEvent(id,e.t,e.d)}}if(doc.s&&doc.s.host)netHostSeen(id);this.hook&&this.hook(id,doc);bgTick()},
 event(t,d){if(!this.on)return;this.evq.push({n:++this.evn,t,d,ts:Date.now()});if(this.evq.length>30)this.evq.shift();this.force=true},
 flush(){if(this.h&&this.on)this.h.publish({sid:this.sid,s:this.state,ev:this.evq,ts:Date.now()})},
 tick(){if(!this.h)return;const n=Date.now();for(const id in this.peers)if(n-this.peers[id].seen>7000){delete this.peers[id];delete this.lastN[id];delete this.lastSid[id];delete this.rtt[id];this.leftHook&&this.leftHook(id)}
@@ -1209,14 +1209,19 @@ else if(t==='pi'){if(d&&d.to===Net.id){Net.event('po',{to:from,t:d.t});Net.flush
 else if(t==='po'){if(d&&d.to===Net.id){const v=Math.min(3000,Math.max(1,Math.round(performance.now()-d.t)));Net.rtt[from]=v}}}
 Net.leftHook=id=>{if(G.remote[id]){scene.remove(G.remote[id].m.g);delete G.remote[id]}if(LOBBY&&id===LOBBY.hostId&&!Net.host)startNetReconnect()};
 Net.hook=(id,doc)=>{if(G.mode!=='play'||G.host||!LOBBY||id!==LOBBY.hostId||!doc.s)return;if(doc.s.zh)applySnap(doc.s);if(doc.s.ing===false&&Date.now()-NETC.recoveredAt<5000){stopGame();openRoom();toast('L\'host è tornato alla lobby')}};
-/* Se l'host è in una scheda in secondo piano il browser ferma il suo loop: la simulazione avanza a ogni messaggio dei compagni. */
-function hostFallbackTick(){
- if(!G.host||G.mode!=='play'||G.over||G.tut)return;
- const now=performance.now();if(now-last<250)return;
- if(now-(hostFallbackTick.t||0)<70)return;
- const dt=Math.min(.25,(now-(hostFallbackTick.t||now-125))/1000);
- hostFallbackTick.t=now;G.t+=dt;hostSim(dt);syncState();Net.tick()
+/* Se la scheda è nascosta o coperta il browser ferma il loop: la partita avanza lo stesso (timer a terra compreso). */
+function bgTick(){
+ if(G.mode!=='play'||G.over||G.tut)return;
+ const now=performance.now();if(now-last<300)return;
+ if(now-(bgTick.t||0)<70)return;
+ const raw=(now-(bgTick.t||now-125))/1000;bgTick.t=now;
+ const dp=Math.min(1.5,raw),ds=Math.min(.25,raw);
+ if(!Net.on&&P.hp>0&&!P.out)return;
+ if(G.paused&&!Net.on)return;
+ G.t+=ds;updatePlayer(dp);if(G.host)hostSim(ds);else clientInterp(ds);updProj(ds);
+ if(Net.on){syncState();Net.tick()}
 }
+setInterval(bgTick,500);
 
 /* ================= GIOCATORE ================= */
 function hurtMe(a,fx){if(P.hp<=0||P.shieldT>0||P.inv>0||G.mode!=='play')return;P.hp-=a;if(hapticFn)hapticFn('hurt');sfx('hurt');$('#dmgfx').style.opacity=.8;setTimeout(()=>$('#dmgfx').style.opacity=0,200);G.shake=Math.max(G.shake,.25);
