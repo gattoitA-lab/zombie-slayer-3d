@@ -317,7 +317,7 @@ const USE_FB=!!FIREBASE_CONFIG.apiKey;
 // Backend account condiviso: con questo attivo lo stesso nome e la stessa password funzionano
 // su PC, tablet e telefono e i progressi si sincronizzano.
 const CLOUD_API='https://zombie-slayer-3d-account-cloud-5kdbt7.freebuff.site';
-const BUILD='2026-12-20c';
+const BUILD='2026-12-26c';
 /* ===== Tema Natale: dal 17/12/2026 ore 18:00 fino al 31/12/2026 (si toglie da solo il 1/1/2027) ===== */
 const XMAS_START=new Date(2026,11,17,18,0,0).getTime(),XMAS_END=new Date(2027,0,1,0,0,0).getTime();
 const XMAS_PARAM=new URLSearchParams(location.search).get('xmas');
@@ -1680,7 +1680,7 @@ function openSettings(){
  <h3>Controller · Azioni</h3><div><label>Attacco</label><button class="btn sm bindbtn" data-a="bindgp" data-id="atk">${gpBtnName(GPC.atk)}</button></div><div><label>Salto</label><button class="btn sm bindbtn" data-a="bindgp" data-id="jump">${gpBtnName(GPC.jump)}</button></div><div><label>Rianima</label><button class="btn sm bindbtn" data-a="bindgp" data-id="rev">${gpBtnName(GPC.rev)}</button></div>
  <h3>Poteri · Comandi</h3><div class="abilbindgrid">${bar.map((it,i)=>`<div class="abilbindcard ${it?'':'empty'}"><div class="abi"><span>${it?it.ico:'➕'}</span><b>${it?it.n:'Slot '+(i+1)}</b></div><div class="row"><button class="btn sm bindbtn" data-a="bindakey" data-id="${i}">⌨ ${keyLabel(AK[i]||'')}</button><button class="btn sm bindbtn" data-a="bindagp" data-id="${i}">🎮 ${AG[i]>=0?gpBtnName(AG[i]):'—'}</button></div></div>`).join('')}</div>
  <div style="grid-column:1/-1"><label>Controller · Muoviti con</label><div class="row">${[['left','Stick sinistro'],['right','Stick destro'],['dpad','D-pad']].map(([id,n])=>`<button class="btn sm ${(GPC.move||'left')===id?'alt':''}" data-a="gpmove" data-id="${id}">${(GPC.move||'left')===id?'✔ ':''}${n}</button>`).join('')}</div></div>
- <h3>Mobile</h3><div><label>Mano / layout</label><select data-s="mobside"><option value="right" ${M.side!=='left'?'selected':''}>Joystick a sinistra, tasti a destra</option><option value="left" ${M.side==='left'?'selected':''}>Joystick a destra, tasti a sinistra</option></select></div><div><label>Dimensione pulsanti: <b id="mbs">${Math.round((M.size||1)*100)}%</b></label><input type="range" min=".7" max="1.4" step=".05" value="${M.size||1}" data-s="mobsize"></div> <p class="small" style="grid-column:1/-1"><b>Clicca un comando e premi il tasto o il pulsante che vuoi assegnare</b> (qualsiasi pulsante del controller). Per il movimento puoi scegliere anche stick destro o D-pad. Esc annulla la modifica. Le frecce restano sempre attive per il movimento e i menu. I poteri hanno comandi personalizzati nella sezione Poteri.</p></div>`);
+ <h3>Mobile</h3><div><label>Mano / layout</label><select data-s="mobside"><option value="right" ${M.side!=='left'?'selected':''}>Joystick a sinistra, tasti a destra</option><option value="left" ${M.side==='left'?'selected':''}>Joystick a destra, tasti a sinistra</option></select></div><div><label>Dimensione pulsanti: <b id="mbs">${Math.round((M.size||1)*100)}%</b></label><input type="range" min=".7" max="1.4" step=".05" value="${M.size||1}" data-s="mobsize"></div> <p class="small" style="grid-column:1/-1"><b>Clicca un comando e premi il tasto o il pulsante che vuoi assegnare</b> (qualsiasi pulsante del controller). Per il movimento puoi scegliere anche stick destro o D-pad. Esc annulla la modifica. Le frecce restano sempre attive per il movimento e i menu. I poteri hanno comandi personalizzati nella sezione Poteri.</p><h3>DLC</h3><div style="grid-column:1/-1"><p class="small"><b>DLC Grafica Ultra</b>: la stessa Zombie Slayer 3D con grafica potenziata, combo, spiritello e altri extra. Account, progressi e partite online sono gli stessi. Per tornare al gioco normale usa <b>Togli DLC</b> nelle impostazioni del DLC.</p><button class="btn sm alt" data-a="dlcon" id="dlcon">🧩 DLC</button></div></div>`);
 }
 acts.gfx=v=>{S.set.gfx=+v;$('#gl').textContent=GFX[S.set.gfx].n;clearTimeout(acts._t);acts._t=setTimeout(()=>{applyGfx();persist()},250)};for(const k of['vol','sfx','music'])acts[k]=v=>{S.set[k]=+v;applyVol();persist()};
 function markBind(which,action,text){const b=document.querySelector(`[data-a="${which}"][data-id="${action}"]`);if(b){b.textContent=text;b.classList.add('listening')}}
@@ -1701,6 +1701,7 @@ addEventListener('keydown',e=>{if(bindGpAction!=null&&e.code==='Escape'){bindGpA
  acts.mobside=v=>{S.set.mob.side=v;applyMob();persist(true)};acts.mobsize=v=>{S.set.mob.size=+v;const b=$('#mbs');if(b)b.textContent=Math.round(S.set.mob.size*100)+'%';applyMob();persist(true)}
 acts.gpmove=id=>{S.set.gp.move=id;persist(true);sfx('coin');toast('🎮 Movimento controller: '+(id==='right'?'stick destro':id==='dpad'?'D-pad':'stick sinistro'));openSettings()};
 $('#mset').onclick=openSettings;
+acts.dlcon=()=>{location.href='dlc.html'};
 
 /* ---- Negozio ---- */
 function buy(price){if(S.coins<price){toast('Non hai abbastanza soldi');return false}S.coins-=price;return true}
