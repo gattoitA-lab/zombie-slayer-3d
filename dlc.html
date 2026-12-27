@@ -361,7 +361,7 @@ const USE_FB=!!FIREBASE_CONFIG.apiKey;
 // Backend account condiviso: con questo attivo lo stesso nome e la stessa password funzionano
 // su PC, tablet e telefono e i progressi si sincronizzano.
 const CLOUD_API='https://zombie-slayer-3d-account-cloud-5kdbt7.freebuff.site';
-const BUILD='2026-12-27c';
+const BUILD='2026-12-27d';
 /* ===== Tema Natale: dal 17/12/2026 ore 18:00 fino al 31/12/2026 (si toglie da solo il 1/1/2027) ===== */
 const XMAS_START=new Date(2026,11,17,18,0,0).getTime(),XMAS_END=new Date(2027,0,1,0,0,0).getTime();
 const XMAS_PARAM=new URLSearchParams(location.search).get('xmas');
@@ -1227,7 +1227,7 @@ function startTutorial(){closeModal();$('#over').classList.add('hidden');leaveLo
  for(const[x,z]of[[0,13],[5,11],[-5,12]]){const o=spawnZ('normal',x,z);o.dummy=true;o.hp=40;o.maxhp=40}
  showTut();toast('Tutorial: segui i passaggi in alto')}
 function skipTut(){S.tutDone=true;persist(true);TUT.on=false;stopGame();enterMenu()}
-function tutDone(){S.tutDone=true;gainCoins(100);addXp(200);persist(true);TUT.on=false;$('#tutbox').classList.add('hidden');banner('🎓 Tutorial completato!');setTimeout(()=>{if(G.tut)exitToMenu()},1700)}
+function tutDone(){const first=!S.tutReward;S.tutReward=true;S.tutDone=true;if(first){gainCoins(100);addXp(200)}persist(true);TUT.on=false;$('#tutbox').classList.add('hidden');banner(first?'🎓 Tutorial completato!':'🎓 Tutorial completato! Ricompensa già ricevuta la prima volta');setTimeout(()=>{if(G.tut)exitToMenu()},1700)}
 function tutTick(dt){if(!G.tut)return;
  const dl=Math.abs(cam.yaw-TUT.yaw);TUT.yaw=cam.yaw;if(dl<2.5)TUT.look+=dl;
  TUT.moved+=Math.hypot(P.x-TUT.px,P.z-TUT.pz);TUT.px=P.x;TUT.pz=P.z;
@@ -1236,7 +1236,7 @@ function tutTick(dt){if(!G.tut)return;
  const s=TUT.steps[TUT.i];if(!s)return;
  if(TUT[s.k]>=s.g){TUT.i++;showTut();if(TUT.i>=TUT.steps.length)tutDone();else{sfx('coin');banner('✔ '+TUT.steps[TUT.i].n)}}else showTut()}
 function openTutPrompt(){
- openModal('🎓 Primo giorno?',`<p>Vuoi fare il <b>tutorial</b> (1 minuto)? Impari movimento, visuale, attacco e salto. Puoi saltarlo quando vuoi.</p><div class="row"><button class="btn" data-a="tutgo">🎓 Inizia il tutorial</button><button class="btn ghost" data-a="tutskip">Salta</button></div>`);
+ openModal('🎓 Primo giorno?',`<p>Vuoi fare il <b>tutorial</b> (1 minuto)? Impari movimento, visuale, attacco e salto. La prima volta ricevi <b>100 🪙 e 200 XP</b>; se lo rifai non dà ricompense. Puoi saltarlo quando vuoi.</p><div class="row"><button class="btn" data-a="tutgo">🎓 Inizia il tutorial</button><button class="btn ghost" data-a="tutskip">Salta</button></div>`);
  acts.tutgo=()=>{S.tutDone=true;persist();startTutorial()};acts.tutskip=()=>{S.tutDone=true;persist(true);closeModal();toast('Puoi fare il tutorial quando vuoi dal menu')}}
 $('#tutbox').addEventListener('click',e=>{if(e.target.dataset&&e.target.dataset.tut==='skip')skipTut()});
 
@@ -1340,7 +1340,7 @@ function abilityBar(){const H=HEROES[S.hero],a=(H.ab||[]).map(k=>({...ABIL[k],id
 const ps=equippedPowers().map(id=>{const p=POWERS.find(x=>x.id===id);return p?{...p,key:'pw.'+id}:null}).filter(Boolean);return a.concat(ps)}
 function aoeHit(cx,cz,r,dmg,k,col){if(G.mode2d){if(G.destructStruct)damageStructs(cx,cz,r+1,dmg*1.5,P.y+1);if(G.destructFloor)breakFloor(cx,cz,Math.max(2.2,r*.55),false,P.y+1)}else damageObstacles3D(cx,cz,r,dmg*1.5);for(const z of G.zombies){if(z.dead)continue;const dx=z.x-cx,dz=z.z-cz,d=Math.hypot(dx,dz),rr=r+ZT[z.type].scale*.5;if(d<rr&&Math.abs((z.y??0)-P.y)<2.5)sendHit(z,dmg,dx/(d||1)*k,dz/(d||1)*k,col)}if(G.pvp)for(const e of pvpEnemies()){const dx=e.x-cx,dz=e.z-cz,d=Math.hypot(dx,dz);if(d<r+1&&Math.abs((e.y||0)-P.y)<2.5)hurtPlayer(e.id,dmg,dx/(d||1)*k,dz/(d||1)*k)}burst(cx,.6,cz,col||0xffaa33,18,8,6)}
 function useSlot(i){const a=barItems[i]||abilityBar()[i];if(!a||G.mode!=='play'||P.hp<=0||(P.cd[a.key]||0)>0)return;
-P.cd[a.key]=(a.cd||1)*powCdMult();sfx('power');if(!G.pvp)qAdd('pow',1);const pe=$('#pw')?.children[i];if(pe){pe.classList.remove('cast');void pe.offsetWidth;pe.classList.add('cast');setTimeout(()=>pe.classList.remove('cast'),480)}P.cast={t:.65,dur:.65,kind:({spin:'spin',dash:'dash',roll:'dash',slam:'slam',quake:'slam',blast:'slam',inferno:'slam',kick:'slam',volley:'shoot',shuriken:'shoot',barrage:'shoot',pierce:'shoot',hats:'shoot',heal:'buff',regen:'buff',aegis:'buff',shield:'buff',freeze:'buff',smoke:'buff',bolt:'buff',fury:'rage',firewall:'rage',fire:'rage',meteor:'slam',nova:'buff',vortex:'spin',beam:'shoot',grenade:'shoot',storm:'buff',poison:'buff',blink:'dash',barrier:'buff',rapid:'buff',divine:'buff',chain:'shoot',shock:'slam',boomerang:'spin',earthspike:'slam',flamewave:'rage'})[a.id]||'buff'};
+P.cd[a.key]=(a.cd||1)*powCdMult();sfx('power');if(!G.pvp&&!G.tut)qAdd('pow',1);const pe=$('#pw')?.children[i];if(pe){pe.classList.remove('cast');void pe.offsetWidth;pe.classList.add('cast');setTimeout(()=>pe.classList.remove('cast'),480)}P.cast={t:.65,dur:.65,kind:({spin:'spin',dash:'dash',roll:'dash',slam:'slam',quake:'slam',blast:'slam',inferno:'slam',kick:'slam',volley:'shoot',shuriken:'shoot',barrage:'shoot',pierce:'shoot',hats:'shoot',heal:'buff',regen:'buff',aegis:'buff',shield:'buff',freeze:'buff',smoke:'buff',bolt:'buff',fury:'rage',firewall:'rage',fire:'rage',meteor:'slam',nova:'buff',vortex:'spin',beam:'shoot',grenade:'shoot',storm:'buff',poison:'buff',blink:'dash',barrier:'buff',rapid:'buff',divine:'buff',chain:'shoot',shock:'slam',boomerang:'spin',earthspike:'slam',flamewave:'rage'})[a.id]||'buff'};
 const H=heroStat(),col=fxCol(),dm=dmgNow()*powMult(),R=a.r||5;P.fireDmg=dm;castLabel(a,col);burst(P.x,P.y+1.2,P.z,col,10,4,3)
 switch(a.id){
 case 'spin':fxAt('ring',P.x,P.z,col);G.shake=.35;aoeHit(P.x,P.z,R,dm*2.2,6,col);break;
