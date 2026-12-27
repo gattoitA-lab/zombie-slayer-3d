@@ -361,7 +361,7 @@ const USE_FB=!!FIREBASE_CONFIG.apiKey;
 // Backend account condiviso: con questo attivo lo stesso nome e la stessa password funzionano
 // su PC, tablet e telefono e i progressi si sincronizzano.
 const CLOUD_API='https://zombie-slayer-3d-account-cloud-5kdbt7.freebuff.site';
-const BUILD='2026-12-27b';
+const BUILD='2026-12-27c';
 /* ===== Tema Natale: dal 17/12/2026 ore 18:00 fino al 31/12/2026 (si toglie da solo il 1/1/2027) ===== */
 const XMAS_START=new Date(2026,11,17,18,0,0).getTime(),XMAS_END=new Date(2027,0,1,0,0,0).getTime();
 const XMAS_PARAM=new URLSearchParams(location.search).get('xmas');
@@ -387,7 +387,7 @@ const ARENA_N=11,ARENA_CELL=5,ARENA_LEVEL=2.6,SIDE_FLOOR_Y=.8,GROUND_EXT=4;
 const arenaGrid=v=>{if(!v)return null;const r=String(v).split('/');return r.length===ARENA_N?r.map(x=>(x+'00000000000').slice(0,ARENA_N)):null};
 const arenaRows=id=>ARENA_PRESETS[id]?.rows||ARENA_PRESETS.open.rows;
 const BIGMAPS=['suburb','desert'];
-const GMODES=[{id:'survive',n:'Sopravvivenza',d:'Ondate infinite. Se cadi hai 10s per essere rianimato, altrimenti sconfitta.'},{id:'ops',n:'Garden Ops',d:'Difendi il Giardino per 10 ondate. Se il Giardino o tutta la squadra cade, sconfitta.'},{id:'royale',n:'Royale',d:'La tempesta si restringe: resta nella zona e sopravvivi 3 minuti.'},{id:'pvp1',n:'PvP 1v1',d:'Duello online 1 contro 1: vince chi elimina l avversario.',pvp:2},{id:'pvp2',n:'PvP 2v2',d:'Sfida online 2 contro 2: vince la squadra che resta in piedi.',pvp:4}];
+const GMODES=[{id:'survive',n:'Sopravvivenza',d:'Ondate infinite. Se cadi hai 10s per essere rianimato, altrimenti sconfitta.'},{id:'ops',n:'Garden Ops',d:'Difendi il Giardino per 10 ondate. Se il Giardino o tutta la squadra cade, sconfitta.'},{id:'royale',n:'Royale',d:'La tempesta si restringe: resta nella zona e sopravvivi 3 minuti.'},{id:'pvp1',n:'PvP 1v1',d:'Duello online 1 contro 1: vince chi elimina l avversario. Nessuna ricompensa: niente monete né XP.',pvp:2},{id:'pvp2',n:'PvP 2v2',d:'Sfida online 2 contro 2: vince la squadra che resta in piedi. Nessuna ricompensa: niente monete né XP.',pvp:4}];
 const PVP_DMG=.55;
 const CANDY={
  str:{n:'Super Forza',ico:'💪',col:0xff5a4a,hex:'#ff5a4a',dur:20,d:'+80% danno'},
@@ -1340,7 +1340,7 @@ function abilityBar(){const H=HEROES[S.hero],a=(H.ab||[]).map(k=>({...ABIL[k],id
 const ps=equippedPowers().map(id=>{const p=POWERS.find(x=>x.id===id);return p?{...p,key:'pw.'+id}:null}).filter(Boolean);return a.concat(ps)}
 function aoeHit(cx,cz,r,dmg,k,col){if(G.mode2d){if(G.destructStruct)damageStructs(cx,cz,r+1,dmg*1.5,P.y+1);if(G.destructFloor)breakFloor(cx,cz,Math.max(2.2,r*.55),false,P.y+1)}else damageObstacles3D(cx,cz,r,dmg*1.5);for(const z of G.zombies){if(z.dead)continue;const dx=z.x-cx,dz=z.z-cz,d=Math.hypot(dx,dz),rr=r+ZT[z.type].scale*.5;if(d<rr&&Math.abs((z.y??0)-P.y)<2.5)sendHit(z,dmg,dx/(d||1)*k,dz/(d||1)*k,col)}if(G.pvp)for(const e of pvpEnemies()){const dx=e.x-cx,dz=e.z-cz,d=Math.hypot(dx,dz);if(d<r+1&&Math.abs((e.y||0)-P.y)<2.5)hurtPlayer(e.id,dmg,dx/(d||1)*k,dz/(d||1)*k)}burst(cx,.6,cz,col||0xffaa33,18,8,6)}
 function useSlot(i){const a=barItems[i]||abilityBar()[i];if(!a||G.mode!=='play'||P.hp<=0||(P.cd[a.key]||0)>0)return;
-P.cd[a.key]=(a.cd||1)*powCdMult();sfx('power');qAdd('pow',1);const pe=$('#pw')?.children[i];if(pe){pe.classList.remove('cast');void pe.offsetWidth;pe.classList.add('cast');setTimeout(()=>pe.classList.remove('cast'),480)}P.cast={t:.65,dur:.65,kind:({spin:'spin',dash:'dash',roll:'dash',slam:'slam',quake:'slam',blast:'slam',inferno:'slam',kick:'slam',volley:'shoot',shuriken:'shoot',barrage:'shoot',pierce:'shoot',hats:'shoot',heal:'buff',regen:'buff',aegis:'buff',shield:'buff',freeze:'buff',smoke:'buff',bolt:'buff',fury:'rage',firewall:'rage',fire:'rage',meteor:'slam',nova:'buff',vortex:'spin',beam:'shoot',grenade:'shoot',storm:'buff',poison:'buff',blink:'dash',barrier:'buff',rapid:'buff',divine:'buff',chain:'shoot',shock:'slam',boomerang:'spin',earthspike:'slam',flamewave:'rage'})[a.id]||'buff'};
+P.cd[a.key]=(a.cd||1)*powCdMult();sfx('power');if(!G.pvp)qAdd('pow',1);const pe=$('#pw')?.children[i];if(pe){pe.classList.remove('cast');void pe.offsetWidth;pe.classList.add('cast');setTimeout(()=>pe.classList.remove('cast'),480)}P.cast={t:.65,dur:.65,kind:({spin:'spin',dash:'dash',roll:'dash',slam:'slam',quake:'slam',blast:'slam',inferno:'slam',kick:'slam',volley:'shoot',shuriken:'shoot',barrage:'shoot',pierce:'shoot',hats:'shoot',heal:'buff',regen:'buff',aegis:'buff',shield:'buff',freeze:'buff',smoke:'buff',bolt:'buff',fury:'rage',firewall:'rage',fire:'rage',meteor:'slam',nova:'buff',vortex:'spin',beam:'shoot',grenade:'shoot',storm:'buff',poison:'buff',blink:'dash',barrier:'buff',rapid:'buff',divine:'buff',chain:'shoot',shock:'slam',boomerang:'spin',earthspike:'slam',flamewave:'rage'})[a.id]||'buff'};
 const H=heroStat(),col=fxCol(),dm=dmgNow()*powMult(),R=a.r||5;P.fireDmg=dm;castLabel(a,col);burst(P.x,P.y+1.2,P.z,col,10,4,3)
 switch(a.id){
 case 'spin':fxAt('ring',P.x,P.z,col);G.shake=.35;aoeHit(P.x,P.z,R,dm*2.2,6,col);break;
@@ -1629,7 +1629,7 @@ if(G.gm==='royale'){const r0=Math.min(40,(G.bound||44)*.9);G.storm={t:0,need:180
 const H=heroStat(),sp=spawnPoint();Object.assign(P,{x:sp.x,y:sp.y||0,z:sp.z,vy:0,face:G.mode2d?Math.PI/2:0,hp:H.hp,mhp:H.hp,burn:0,poison:0,shieldT:0,cd:{},fireT:0,fireCol:fxCol(),hatOut:false,swingT:9,atk:0,kx:0,kz:0,down:0,out:false,inv:isPvp?1.5:0,regen:0,fury:0,rapid:0,candyStr:0,candySpd:0,candyHp:0,candyPoison:0,candyStorm:0,candyPT:0,cast:null});
 rev.p=0;rev.tgt=null;rev.cool=0;barItems=abilityBar();
 P.model=mkPlayer(S.hero,S.eq,curSkin().id);scene.add(P.model.g);cam.yaw=G.mode2d?Math.PI:0;cam.pitch=.35;cam.dist=isTouch?6:5;
-if(Net.on){Object.assign(Net.state,{ing:true,run:true,map:G.map,diff:G.diff,seed:G.seed,gm:G.gm,pvp:G.pvp,mode2d:G.mode2d,arena:G.arena,arenaPreset:G.arenaPreset,destructStruct:G.destructStruct,destructFloor:G.destructFloor,hp:Math.round(P.hp),out:0,tm:G.pvp?pvpMyTeam():0,x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),r:+P.face.toFixed(2),sw:P.sw,dn:0});if(G.pvp&&G.host)Net.state.tms=G.teams;else delete Net.state.tms;if(c.online)qAdd('online',1)}
+if(Net.on){Object.assign(Net.state,{ing:true,run:true,map:G.map,diff:G.diff,seed:G.seed,gm:G.gm,pvp:G.pvp,mode2d:G.mode2d,arena:G.arena,arenaPreset:G.arenaPreset,destructStruct:G.destructStruct,destructFloor:G.destructFloor,hp:Math.round(P.hp),out:0,tm:G.pvp?pvpMyTeam():0,x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),r:+P.face.toFixed(2),sw:P.sw,dn:0});if(G.pvp&&G.host)Net.state.tms=G.teams;else delete Net.state.tms;if(c.online&&!isPvp)qAdd('online',1)}
 buildPowerBar();showScr('hud');closeModal();$('#pause').classList.add('hidden');$('#over').classList.add('hidden');$('#boss').classList.add('hidden');$('#down').classList.remove('on');$('#revhint').classList.remove('on');$('#tutbox').classList.add('hidden');
 banner(G.tut?'Tutorial':G.gm==='ops'?'Garden Ops':G.gm==='royale'?'🌪 Royale':G.gm==='pvp2'?'⚔ 2v2':G.gm==='pvp1'?'⚔ 1v1':'Preparati...');updateLockHint();
 setTimeout(()=>{if(G.mode==='play')toast(isTouch?'🕹 Joystick a sinistra · trascina a destra per la visuale · 🤝 rianima':'🖱️ Tasto destro: visuale · Sinistro: attacco · E: rianima · Shift: blocco mouse')},900)}
@@ -1644,10 +1644,10 @@ $('#down').classList.remove('on');$('#revhint').classList.remove('on');$('#tutbo
 clearLock();I.atk=false;I.rev=false;I.jump=false;I.jx=I.jz=0;I.gkx=I.gkz=0;I.gjump=I.gatk=I.grev=false;persist(true)}
 function gameOver(d){if(G.over)return;G.over=true;clearLock();$('#zone').classList.remove('on');$('#gb').classList.add('hidden');$('#down').classList.remove('on');$('#revhint').classList.remove('on')
 const pvp=!!(d&&d.pvp),draw=pvp&&d.winTeam===-1,win=pvp?(G.teams?.[Net.id]===d.winTeam):!!(d&&d.win);
-if(win){gainCoins(200);addXp(300);G.coinsEarned+=200}
+if(win&&!pvp){gainCoins(200);addXp(300);G.coinsEarned+=200}
 $('#otitle').textContent=pvp?(draw?'🤝 PAREGGIO':win?'🏆 VITTORIA PvP!':'💀 SCONFITTA PvP'):win?(d&&d.storm?'🌪 VITTORIA!':'🌻 VITTORIA!'):(d&&d.wipe)?(G.online?'💀 Squadra annientata':'💀 Sei caduto'):(d&&d.garden)?'🌻 Giardino distrutto':'💀 Round perso';
 let h='';
-if(pvp)h+=draw?'<p>Entrambe le squadre sono state eliminate.</p>':win?'<p>La tua squadra ha eliminato tutti gli avversari! +200 🪙 +300 XP</p>':'<p>La tua squadra è stata eliminata.</p>';
+if(pvp)h+=draw?'<p>Entrambe le squadre sono state eliminate.</p>':win?'<p>La tua squadra ha eliminato tutti gli avversari! <b>In PvP non si guadagnano monete né XP.</b></p>':'<p>La tua squadra è stata eliminata.</p>';
 else if(win)h+=(d&&d.storm)?'<p>Hai resistito 3 minuti nella tempesta! +200 🪙 +300 XP</p>':(d&&d.zone)?'<p>Hai resistito 2 minuti nella zona finale! +200 🪙 +300 XP</p>':'<p>Hai difeso il Giardino fino all\'ultima ondata. +200 🪙 +300 XP</p>';
 else if(d&&d.garden)h+='<p>Gli zombie hanno distrutto il Giardino.</p>';
 else if(d&&d.wipe)h+='<p>'+(G.online?'Tutti i giocatori sono a terra contemporaneamente.':'Nessuno ti ha rianimato in tempo.'+(G.gm==='ops'?' Potevi rianimare la torre per 1000 🪙.':''))+'</p>';
