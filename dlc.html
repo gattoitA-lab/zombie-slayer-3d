@@ -361,7 +361,7 @@ const USE_FB=!!FIREBASE_CONFIG.apiKey;
 // Backend account condiviso: con questo attivo lo stesso nome e la stessa password funzionano
 // su PC, tablet e telefono e i progressi si sincronizzano.
 const CLOUD_API='https://zombie-slayer-3d-account-cloud-5kdbt7.freebuff.site';
-const BUILD='2026-12-26b';
+const BUILD='2026-12-27a';
 /* ===== Tema Natale: dal 17/12/2026 ore 18:00 fino al 31/12/2026 (si toglie da solo il 1/1/2027) ===== */
 const XMAS_START=new Date(2026,11,17,18,0,0).getTime(),XMAS_END=new Date(2027,0,1,0,0,0).getTime();
 const XMAS_PARAM=new URLSearchParams(location.search).get('xmas');
@@ -646,7 +646,7 @@ const randB64=n=>{const u=new Uint8Array(n);crypto.getRandomValues(u);return b64
 async function cloudVerifier(p,salt){try{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bytesFromB64(salt),iterations:120000},k,256);return b64FromBytes(new Uint8Array(b))}catch{return LocalBE.rawHash(salt+':'+p)}}
 const CloudBE={rate:8,net:true,tok:(()=>{try{return localStorage.getItem('zs_tok')||''}catch{return''}})(),
 setTok(t){this.tok=t||'';try{t?localStorage.setItem('zs_tok',t):localStorage.removeItem('zs_tok')}catch{}},
-async api(path,body){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);let r;try{r=await fetch(CLOUD_API+path,{method:body?'POST':'GET',headers:Object.assign({'content-type':'application/json'},this.tok?{authorization:'Bearer '+this.tok}:{}),body:body?JSON.stringify(body):undefined,signal:ac.signal})}catch{throw new Error('Server account non raggiungibile: controlla la connessione a internet')}finally{clearTimeout(tm)}
+async api(path,body){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);let r;try{r=await fetch(CLOUD_API+path,{method:body?'POST':'GET',headers:Object.assign({'content-type':'application/json'},this.tok?{authorization:'Bearer '+this.tok}:{}),body:body?JSON.stringify(body):undefined,signal:ac.signal,keepalive:true})}catch{throw new Error('Server account non raggiungibile: controlla la connessione a internet')}finally{clearTimeout(tm)}
  let d={};try{d=await r.json()}catch{}
  if(!r.ok){const e=d.e||'';if(e==='exists')throw new Error('Nome utente già in uso: scegli un altro nome oppure premi Accedi');if(e==='bad')throw new Error('Nome utente o password errati');if(e==='auth'){this.setTok('');throw new Error('Sessione scaduta: accedi di nuovo')}if(e==='rate')throw new Error('Troppi tentativi: aspetta un minuto e riprova');if(e==='user')throw new Error('Nome utente: 3-16 lettere, numeri o _');if(e==='pass')throw new Error('Password non valida');throw new Error('Errore del server account ('+r.status+')')}
  return d},
@@ -664,10 +664,12 @@ listLobbies:(...a)=>MqttBE.listLobbies(...a),getLobby:(...a)=>MqttBE.getLobby(..
 let BE=LocalBE;
 if(USE_FB){try{await FireBE.init();BE=FireBE}catch(e){console.warn('Firebase non disponibile, uso salvataggio locale',e)}}
 else{BE=CLOUD_API?CloudBE:MqttBE;MqttBE.readyP=MqttBE.init().catch(e=>{console.warn('Broker online non disponibile, uso lobby locali',e);MqttBE.failed=true;return false})}
-async function flush(){if(!dirty)return;dirty=false;try{await BE.save(U.uid,S)}catch(e){console.warn(e)}}
+let saving=false;
+async function flush(){if(!dirty||saving)return;dirty=false;saving=true;try{await BE.save(U.uid,S)}catch(e){dirty=true;console.warn(e)}finally{saving=false}}
 const persist=now=>{dirty=true;if(now)flush()};
-setInterval(flush,8000);addEventListener('beforeunload',()=>{dirty&&BE.save(U.uid,S)});
+setInterval(flush,8000);addEventListener('beforeunload',()=>{if(dirty)flush()});addEventListener('pagehide',()=>{if(dirty)flush()});
 addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 
 /* ================= AUDIO ================= */
 // Nota: i browser bloccano l'audio finché non c'è un gesto dell'utente.
