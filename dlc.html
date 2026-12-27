@@ -361,7 +361,7 @@ const USE_FB=!!FIREBASE_CONFIG.apiKey;
 // Backend account condiviso: con questo attivo lo stesso nome e la stessa password funzionano
 // su PC, tablet e telefono e i progressi si sincronizzano.
 const CLOUD_API='https://zombie-slayer-3d-account-cloud-5kdbt7.freebuff.site';
-const BUILD='2026-12-27a';
+const BUILD='2026-12-27b';
 /* ===== Tema Natale: dal 17/12/2026 ore 18:00 fino al 31/12/2026 (si toglie da solo il 1/1/2027) ===== */
 const XMAS_START=new Date(2026,11,17,18,0,0).getTime(),XMAS_END=new Date(2027,0,1,0,0,0).getTime();
 const XMAS_PARAM=new URLSearchParams(location.search).get('xmas');
@@ -1769,8 +1769,8 @@ const dlv=dmgLv(),dmax=dlv>=DMG_MAX,dcost=dmax?0:dmgCost(dlv),dpoor=!dmax&&S.coi
 const plv=powLv(),pmax=plv>=POW_MAX,pcost=pmax?0:powCost(plv),ppoor=!pmax&&S.coins<pcost?'poor':'';
 h+=`<div class="it"><b>🏃 Corsa · Velocità</b><span>Livello <b>${lv}/${SPD_MAX}</b> · bonus attuale <b>+${Math.round(lv*SPD_STEP*100)}%</b> · ogni livello <b>+${Math.round(SPD_STEP*100)}%</b></span><span>Velocità in partita: <b>${(H0.spd*spdMult()).toFixed(2)}</b> (base ${H0.spd.toFixed(2)})</span><span>${max?'Potenziamento completato':`Prossimo livello: <b>🪙 ${cost}</b> · ogni acquisto costa <b>circa il 28%</b> in più del precedente`}</span>${max?'<button class="btn sm" disabled>✔ Al massimo (15)</button>':`<button class="btn sm ${poor}" data-a="bspd">Potenzia 🪙${cost}</button>`}</div>`;
 h+=`<div class="it"><b>💥 Danni · Attacchi</b><span>Livello <b>${dlv}/${DMG_MAX}</b> · bonus attuale <b>+${Math.round(dlv*DMG_STEP*100)}%</b> · ogni livello <b>+${Math.round(DMG_STEP*100)}%</b></span><span>Danno base in partita: <b>${(H0.dmg*dmgMult()).toFixed(1)}</b> (base ${H0.dmg.toFixed(1)})</span><span>${dmax?'Potenziamento completato':`Prossimo livello: <b>🪙 ${dcost}</b> · vale per attacchi, abilità e proiettili`}</span>${dmax?'<button class="btn sm" disabled>✔ Al massimo (15)</button>':`<button class="btn sm ${dpoor}" data-a="bdmg">Potenzia 🪙${dcost}</button>`}</div>`;
-{const al=aspdLv(),am=al>=ASPD_MAX,ac=am?0:dmgCost(al),r0=heroStat().rate;h+=`<div class="it"><b>⚔️ Velocità di attacco</b><span>Livello <b>${al}/${ASPD_MAX}</b> · tempo tra i colpi <b>-${Math.round(al*ASPD_STEP*100)}%</b></span><span>Un colpo ogni <b>${(r0*aspdMult()).toFixed(2)} s</b> (base ${r0.toFixed(2)} s)</span>${am?'<button class="btn sm" disabled>✔ Al massimo (15)</button>':`<button class="btn sm ${S.coins<ac?'poor':''}" data-a="baspd">Potenzia 🪙${ac}</button>`}</div>`}
-h+=`<div class="it"><b>⚡ Poteri · Abilità</b><span>Livello <b>${plv}/${POW_MAX}</b> · danno abilità <b>+${Math.round(plv*POW_STEP*100)}%</b> · ricarica <b>-${Math.round(plv*POW_CD_STEP*100)}%</b></span><span>Ogni livello: <b>+${Math.round(POW_STEP*100)}% danno</b> e <b>-${Math.round(POW_CD_STEP*100)}% ricarica</b></span><span>${pmax?'Potenziamento completato':`Prossimo livello: <b>🪙 ${pcost}</b> · vale per abilità degli eroi e poteri comprati`}</span>${pmax?'<button class="btn sm" disabled>✔ Al massimo (15)</button>':`<button class="btn sm ${ppoor}" data-a="bpowup">Potenzia 🪙${pcost}</button>`}</div>`;
+{const al=aspdLv(),am=al>=ASPD_MAX,ac=am?0:dmgCost(al),r0=heroStat().rate;h+=`<div class="it"><b>⚔️ Velocità di attacco</b><span>Livello <b>${al}/${ASPD_MAX}</b> · tempo tra i colpi <b>-${Math.round(al*ASPD_STEP*100)}%</b></span><span>Un colpo ogni <b>${(r0*aspdMult()).toFixed(2)} s</b> (base ${r0.toFixed(2)} s) · vale anche per lo spiritello del DLC</span>${am?'<button class="btn sm" disabled>✔ Al massimo (15)</button>':`<button class="btn sm ${S.coins<ac?'poor':''}" data-a="baspd">Potenzia 🪙${ac}</button>`}</div>`}
+h+=`<div class="it"><b>⚡ Poteri · Abilità</b><span>Livello <b>${plv}/${POW_MAX}</b> · danno abilità <b>+${Math.round(plv*POW_STEP*100)}%</b> · ricarica <b>-${Math.round(plv*POW_CD_STEP*100)}%</b></span><span>Ogni livello: <b>+${Math.round(POW_STEP*100)}% danno</b> e <b>-${Math.round(POW_CD_STEP*100)}% ricarica</b></span><span>${pmax?'Potenziamento completato':`Prossimo livello: <b>🪙 ${pcost}</b> · vale per abilità degli eroi, poteri comprati e spiritello del DLC`}</span>${pmax?'<button class="btn sm" disabled>✔ Al massimo (15)</button>':`<button class="btn sm ${ppoor}" data-a="bpowup">Potenzia 🪙${pcost}</button>`}</div>`;
 h+='<p class="small">Tutti i potenziamenti arrivano al <b>livello massimo 15</b>. Le monete arrivano da zombie, ondate completate e <b>livelli raggiunti</b>: ogni nuovo livello regala monete. I bonus valgono per qualsiasi eroe, in solo e online.</p>'}
 else if(tab==='stili'){
 h+='<div class="tabs" style="max-height:130px;overflow:auto">'+Object.keys(HEROES).map(id=>`<span class="tab ${hs===id?'on':''}" data-a="sskinhero" data-id="${id}">${S.heroes.includes(id)?'':'🔒 '}${HEROES[id].n}</span>`).join('')+'</div>';
@@ -2569,7 +2569,7 @@ const FORMS=[
 const ABILS=[];FORMS.forEach((f,i)=>ELEMS.forEach((e,j)=>ABILS.push({f,e,n:f.n+' '+(/a$/.test(f.n)||f.n==='Esplosione'?e.n.replace(/(ic|os)o$/,'$1a'):e.n),price:i===0&&j===2?0:120+i*60+j*20})));
 const START_ABIL=2;
 function ps(){const p=S.pet||(S.pet={});p.s=STYLES[p.s]?p.s:0;p.a=ABILS[p.a]?p.a:START_ABIL;p.ss=Array.isArray(p.ss)?p.ss:[0];p.aa=Array.isArray(p.aa)?p.aa:[START_ABIL];p.d=clamp(p.d|0,0,PET_MAX);p.r=clamp(p.r|0,0,PET_MAX);return p}
-const petDmg=()=>dmgNow()*.3*(1+ps().d*.1),petRate=()=>2.4*(1-ps().r*.035);
+const petDmg=()=>dmgNow()*.3*(1+ps().d*.1)*powMult(),petRate=()=>2.4*(1-ps().r*.035)*powCdMult()*aspdMult();
 
 /* effetti nel tempo: bruciature, veleno, campi */
 const dots=[],fields=[],meteors=[];
@@ -2630,7 +2630,7 @@ function openPet(t){
  if(tab==='stili'){makeThumbs();h+='<div class="grid petgrid">'+STYLES.map((s,i)=>`<div class="it ${p.s===i?'sel':''}"><img src="${thumbs[i]||''}" alt=""><b>${s.n}</b>${btn(p.ss.includes(i),p.s===i,s.price,'style',i)}</div>`).join('')+'</div>'}
  else if(tab==='abil')h+='<div class="grid">'+ABILS.map((a,i)=>`<div class="it ${p.a===i?'sel':''}"><b>${a.e.i} ${a.n}</b><span>${a.f.d[0].toUpperCase()+a.f.d.slice(1)} e ${a.e.d}.</span>${btn(p.aa.includes(i),p.a===i,a.price,'abil',i)}</div>`).join('')+'</div>';
  else{const card=(title,k,info)=>{const lv=p[k],c=petCost(lv);return`<div class="it"><b>${title}</b><span>Livello <b>${lv}/${PET_MAX}</b> · ${info}</span>${lv>=PET_MAX?'<button class="btn sm" disabled>✔ Al massimo</button>':`<button class="btn sm ${S.coins<c?'poor':''}" data-p="up" data-i="${k}">Potenzia 🪙${c}</button>`}</div>`};
-  h+='<div class="grid">'+card('💥 Attacco spiritello','d',`danno <b>+${p.d*10}%</b>`)+card('⏱️ Velocità di attacco','r',`attacca ogni <b>${petRate().toFixed(2)} s</b>`)+'</div><p class="small">La velocità di attacco del tuo eroe si potenzia in 🛒 Negozio.</p>'}
+  h+='<div class="grid">'+card('💥 Attacco spiritello','d',`danno <b>+${p.d*10}%</b>`)+card('⏱️ Velocità di attacco','r',`Attacca ogni <b>${petRate().toFixed(2)} s</b>`)+'</div><p class="small">Il tuo spiritello diventa più forte anche con i potenziamenti in 🛒 Negozio: <b>⚡ Poteri</b> (danno e ricarica delle abilità) e <b>⚔️ Velocità di attacco</b>.</p>'}
  openModal('🐾 Il tuo spiritello',h);$('#mbody').scrollTop=t?0:keep;
  $('#mbody').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const a=b.dataset.p,i=b.dataset.i;
   if(a==='tab'){openPet(i);return}
